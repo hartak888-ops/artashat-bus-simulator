@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Artashat Bus Simulator 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8fc7e8;font-family:Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#101820cc;color:white;padding:9px 12px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 2px 10px #0004}
+#hint{position:absolute;top:58px;left:12px;background:#101820bb;color:white;padding:7px 10px;border-radius:9px;font-size:12px}
+#controls{position:absolute;inset:auto 0 18px;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+.group{display:flex;gap:12px;align-items:end;pointer-events:auto}
+.ctrl{width:66px;height:66px;border-radius:50%;border:2px solid #ffffffaa;background:#182a3ddd;color:white;font-size:24px;font-weight:bold;box-shadow:0 4px 12px #0005;touch-action:none}
+.ctrl.small{width:56px;height:56px;font-size:15px}
+.ctrl:active,.ctrl.on{background:#e39a28;color:#111}
+#pedals{display:flex;gap:10px}
+#pedals .ctrl{border-radius:16px;width:66px;height:76px;font-size:14px}
+#start{position:absolute;inset:0;background:#091722bb;display:grid;place-items:center;color:white;text-align:center;padding:24px}
+#start .panel{max-width:330px;background:#102638ee;border:1px solid #ffffff44;border-radius:18px;padding:22px}
+#start h1{font-size:24px;margin:0 0 10px}#start p{font-size:14px;line-height:1.5;color:#d6e5ef}
+#start button{border:0;border-radius:12px;padding:13px 24px;background:#f2a52b;color:#111;font-size:17px;font-weight:800}
+#note{position:absolute;bottom:108px;left:50%;transform:translateX(-50%);color:white;background:#101820aa;padding:6px 10px;border-radius:9px;font-size:12px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="top"><div class="pill">ԱՐՏԱՇԱՏ • 3D</div><div class="pill" id="speed">0 կմ/ժ</div></div>
+<div id="hint">Կենտրոնական կանգառ</div>
+<div id="note">Ղեկը պահիր՝ շրջվելու համար</div>
+<div id="controls">
+ <div class="group">
+  <button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button>
+ </div>
+ <div id="pedals" class="group">
+  <button class="ctrl" id="brake">ԱՐԳԵԼԱԿ</button><button class="ctrl" id="gas">ԳԱԶ</button>
+ </div>
+</div>
+<div id="start"><div class="panel"><h1>Armenia Bus Simulator</h1><p>Արտաշատի կենտրոնական կանգառից սկսիր երթը։ Սա 3D փորձնական տարբերակն է․ վարիր ավտոբուսը քաղաքի փողոցներով։</p><button id="play">ՍԿՍԵԼ ԽԱՂԸ</button></div></div>
+<script>
+(function loadThree(sources){
+ sources=[
+  'https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js',
+  'https://unpkg.com/three@0.152.2/build/three.min.js'
+ ];
+ let index=0;
+ function fail(){
+  if(index>=sources.length){
+   document.getElementById('start').querySelector('p').textContent='3D գրադարանը չբեռնվեց։ Ստուգիր ինտերնետ կապը կամ փորձիր ավելի ուշ։';
+   return;
+  }
+  const tag=document.createElement('script');
+  tag.src=sources[index++];
+  tag.onload=()=>startGame();
+  tag.onerror=()=>{tag.remove();fail();};
+  document.head.appendChild(tag);
+ }
+ fail();
+})();
+function startGame(){
+const host=document.getElementById('game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9e9);scene.fog=new THREE.Fog(0x91c9e9,100,330);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,700);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x68765a,2));
+const sun=new THREE.DirectionalLight(0xfff0d5,2.2);sun.position.set(-45,90,35);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,rough=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(700,700),mat(0x829b68));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+const roadMat=mat(0x343a40),sideMat=mat(0xc1b9a7),lineMat=mat(0xf4e9c5),green=mat(0x527b43);
+function road(x,z,w,d){let s=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),roadMat);s.position.set(x,0,z);s.receiveShadow=true;scene.add(s);
+ let a=new THREE.Mesh(new THREE.BoxGeometry(w,.14,.35),lineMat);a.position.set(x,.08,z);scene.add(a);
+}
+road(0,0,18,420);road(0,0,420,18);
+for(let i=-180;i<=180;i+=45){road(i,0,12,420);road(0,i,420,12);}
+function building(x,z,w,d,h,color){
+ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));b.position.set(x,h/2,z);b.castShadow=true;b.receiveShadow=true;scene.add(b);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.3,.35,d+.3),mat(0x8d5540));roof.position.set(x,h+.16,z);scene.add(roof);
+ const cols=Math.max(2,Math.floor(w/3)), rows=Math.max(1,Math.floor(h/3));
+ for(let ix=0;ix<cols;ix++)for(let iy=0;iy<rows;iy++){
+  let win=new THREE.Mesh(new THREE.BoxGeometry(.85,1.05,.08),mat(0x8bc3d9,.35));
+  win.position.set(x-w/2+(ix+.5)*w/cols,1.8+iy*2.7,z-d/2-.05);scene.add(win);
+ }
+}
+const colors=[0xd8c3a2,0xc9b89d,0xe0d7c7,0xb9c5b7,0xd5b7a2,0xc8c6bb];
+for(let x=-180;x<=180;x+=30)for(let z=-180;z<=180;z+=34){
+ if(Math.abs(x)<18||Math.abs(z)<18)continue;
+ let w=12+(Math.abs(Math.sin(x*z))*8),d=12+(Math.abs(Math.cos(x+z))*7),h=7+(Math.abs(Math.sin(x+z))*15);
+ building(x+(Math.sin(z)*3),z,w,d,h,colors[Math.abs(Math.floor(x+z))%colors.length]);
+}
+function tree(x,z){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.35,2,7),mat(0x705039));trunk.position.set(x,1,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.SphereGeometry(1.8,9,7),green);crown.position.set(x,3,z);crown.castShadow=true;scene.add(crown);}
+for(let i=-180;i<=180;i+=16){tree(12,i);tree(-12,i);tree(i,12);tree(i,-12);}
+function sign(text,x,z){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#17354b';ctx.fillRect(0,0,512,128);ctx.fillStyle='white';ctx.font='bold 42px Arial';ctx.textAlign='center';ctx.fillText(text,256,80);const tex=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(10,2.5),new THREE.MeshBasicMaterial({map:tex}));m.position.set(x,5,z);scene.add(m);}
+sign('ԿԵՆՏՐՈՆԱԿԱՆ ԿԱՆԳԱՌ',0,-22);sign('ՕԳՈՍՏՈՍԻ 23',25,3);sign('ԱՐՏԱՇԱՏ',-25,3);
+// simple bus model
+const bus=new THREE.Group();scene.add(bus);
+const body=new THREE.Mesh(new THREE.BoxGeometry(3.5,3.2,8.5),mat(0xe9e5d9));body.position.y=2.05;body.castShadow=true;bus.add(body);
+const lower=new THREE.Mesh(new THREE.BoxGeometry(3.55,.8,8.55),mat(0x2473a5));lower.position.set(0,.75,0);bus.add(lower);
+const front=new THREE.Mesh(new THREE.BoxGeometry(3.3,1.45,.08),mat(0x233c4a,.25));front.position.set(0,2.65,4.29);bus.add(front);
+const rear=new THREE.Mesh(new THREE.BoxGeometry(3.3,1.4,.08),mat(0x233c4a,.25));rear.position.set(0,2.65,-4.29);bus.add(rear);
+for(let z=-3;z<=3;z+=2){for(let side of [-1,1]){let win=new THREE.Mesh(new THREE.BoxGeometry(.08,1.35,1.45),mat(0x8bc6dc,.25));win.position.set(side*1.76,2.7,z);bus.add(win);}}
+for(let x of [-1.8,1.8])for(let z of [-2.8,2.8]){let wheel=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,.38,16),mat(0x17191b));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.72,z);bus.add(wheel);}
+bus.position.set(0,0,-42);bus.rotation.y=0;
+const marker=new THREE.Mesh(new THREE.BoxGeometry(5,.05,1.5),mat(0xf4d24a));marker.position.set(0,.02,-31);scene.add(marker);
+let speed=0,steer=0,heading=0;const keys={};let started=false;
+function hold(id,key){let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;el.classList.add('on');});['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>{keys[key]=false;el.classList.remove('on');}));}
+hold('gas','gas');hold('brake','brake');hold('left','left');hold('right','right');
+document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').style.display='none';};
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);
+ if(started){
+  if(keys.gas)speed=Math.min(speed+dt*7,22);else speed*=.992;
+  if(keys.brake)speed=Math.max(0,speed-dt*18);
+  let turn=(keys.left?1:0)-(keys.right?1:0);heading+=turn*dt*(.75+speed*.035);
+  bus.rotation.y=heading;bus.position.x-=Math.sin(heading)*speed*dt;bus.position.z-=Math.cos(heading)*speed*dt;
+  document.getElementById('speed').textContent=Math.round(speed*3.6)+' կմ/ժ';
+ }
+ const target=new THREE.Vector3(bus.position.x+Math.sin(heading)*1,4.8,bus.position.z+Math.cos(heading)*1);
+ const behind=new THREE.Vector3(bus.position.x+Math.sin(heading)*13,8,bus.position.z+Math.cos(heading)*13);
+ camera.position.lerp(behind,.09);camera.lookAt(target);renderer.render(scene,camera);
+}
+const clock=new THREE.Clock();animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+}
+</script>
+</body></html>
