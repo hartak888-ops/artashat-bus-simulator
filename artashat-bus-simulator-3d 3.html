@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Artashat Bus Simulator 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8fc7e8;font-family:Arial,sans-serif;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none}
+.pill{background:#10202cdd;color:#fff;padding:9px 12px;border-radius:11px;font-size:13px;font-weight:bold}
+#controls{position:absolute;bottom:16px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 14px}
+.group{display:flex;gap:10px}
+.ctrl{width:62px;height:62px;border:2px solid #ffffffaa;border-radius:50%;background:#142b3cdd;color:#fff;font-size:23px;font-weight:bold;touch-action:none}
+.ctrl:active,.ctrl.on{background:#e69b28;color:#111}
+#pedals .ctrl{width:70px;height:74px;border-radius:15px;font-size:13px}
+#brake{background:#a33333e8}#gas{background:#23834be8}
+#start{position:absolute;inset:0;display:grid;place-items:center;background:#091722b8;color:white;text-align:center;padding:20px}
+.panel{max-width:330px;padding:23px;border-radius:18px;background:#102638ee;border:1px solid #ffffff44}
+h1{font-size:23px;margin:0 0 10px}p{font-size:14px;line-height:1.5;color:#d9e6ef}
+#play{padding:13px 25px;border:0;border-radius:12px;background:#f2a52b;color:#111;font-size:17px;font-weight:bold}
+#hint{position:absolute;top:55px;left:10px;color:#fff;background:#10202cbb;padding:7px 10px;border-radius:9px;font-size:12px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top"><div class="pill">ԱՐՏԱՇԱՏ • ՔԱՂԱՔԱՅԻՆ ԱՎՏՈԲՈՒՍ</div><div class="pill" id="speed">0 կմ/ժ</div></div>
+<div id="hint">Կենտրոնական կանգառ</div>
+<div id="controls">
+ <div class="group"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+ <div class="group" id="pedals"><button class="ctrl" id="brake">ԱՐԳԵԼԱԿ</button><button class="ctrl" id="gas">ԳԱԶ</button></div>
+</div>
+<div id="start"><div class="panel"><h1>Armenia Bus Simulator</h1><p>Արտաշատի կենտրոնական կանգառից սկսիր երթը։ Խաղը աշխատում է անմիջապես Safari-ում՝ առանց լրացուցիչ 3D գրադարանի։</p><button id="play">ՍԿՍԵԼ ԽԱՂԸ</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+let W=0,H=0,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,1.6);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const keys={gas:false,brake:false,left:false,right:false};let started=false,speed=0,offset=0,steer=0,dist=0;
+function hold(id,k){const e=document.getElementById(id);e.addEventListener('pointerdown',ev=>{ev.preventDefault();keys[k]=true;e.classList.add('on')});['pointerup','pointercancel','pointerleave'].forEach(t=>e.addEventListener(t,()=>{keys[k]=false;e.classList.remove('on')}))}
+hold('gas','gas');hold('brake','brake');hold('left','left');hold('right','right');
+document.getElementById('play').addEventListener('click',()=>{started=true;document.getElementById('start').style.display='none'});
+function poly(points,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fill()}
+function line(x1,y1,x2,y2,color,width){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function drawBuilding(x,base,w,h,color,side){poly([[x-w/2,base-h],[x+w/2,base-h],[x+w/2,base],[x-w/2,base]],color);poly([[x+w/2,base-h],[x+w/2+side,base-h- side*.35],[x+w/2+side,base-side*.35],[x+w/2,base]],'#8e8273');poly([[x-w/2,base-h],[x+w/2,base-h],[x+w/2+side,base-h-side*.35],[x-w/2+side,base-h-side*.35]],'#9a6248');for(let yy=base-h+15;yy<base-8;yy+=24){for(let xx=x-w/2+9;xx<x+w/2-5;xx+=22){ctx.fillStyle='#9bc5d2';ctx.fillRect(xx,yy,10,13);ctx.strokeStyle='#5d6d70';ctx.strokeRect(xx,yy,10,13)}}}
+function drawBus(){
+ const cx=W*.5,by=H*.91,s=Math.min(W/390,1.25),bw=110*s,bh=155*s;
+ // tires
+ ctx.fillStyle='#161a1d';ctx.fillRect(cx-bw*.57,by-bh*.56,13*s,40*s);ctx.fillRect(cx+bw*.45,by-bh*.56,13*s,40*s);
+ // body, front and side perspective
+ poly([[cx-bw/2,by-bh],[cx+bw/2,by-bh],[cx+bw*.58,by],[cx-bw*.58,by]],'#eee9dc');
+ poly([[cx+bw/2,by-bh],[cx+bw*.58,by],[cx+bw*.58+18*s,by-9*s],[cx+bw/2+18*s,by-bh-10*s]],'#2878a8');
+ poly([[cx-bw/2,by-bh],[cx+bw/2,by-bh],[cx+bw/2+18*s,by-bh-10*s],[cx-bw/2+18*s,by-bh-10*s]],'#c9c5b9');
+ poly([[cx-bw/2+5*s,by-bh+9*s],[cx+bw/2-5*s,by-bh+9*s],[cx+bw/2-8*s,by-bh*.48],[cx-bw/2+8*s,by-bh*.48]],'#294c5d');
+ // windshield divider
+ line(cx,by-bh+10*s,cx,by-bh*.49,'#d5e4e6',3*s);
+ // grille and headlights
+ ctx.fillStyle='#313d42';ctx.fillRect(cx-26*s,by-35*s,52*s,13*s);
+ ctx.fillStyle='#fff1bd';ctx.fillRect(cx-44*s,by-48*s,13*s,9*s);ctx.fillRect(cx+31*s,by-48*s,13*s,9*s);
+ ctx.fillStyle='#1b252b';ctx.fillRect(cx-17*s,by-17*s,34*s,17*s);
+ ctx.fillStyle='#d5e2e5';ctx.font=`bold ${10*s}px Arial`;ctx.textAlign='center';ctx.fillText('ԱՎՏՈԲՈՒՍ',cx,by-bh*.67);
+}
+function render(){
+ const horizon=H*.39,vanish=W*.5+steer*W*.13;
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#7db9df');sky.addColorStop(1,'#d4e6df');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ // distant hills
+ poly([[0,horizon+28],[W*.13,horizon-28],[W*.27,horizon+20],[W*.43,horizon-38],[W*.58,horizon+12],[W*.78,horizon-35],[W,horizon+25],[W,H],[0,H]],'#718c65');
+ // buildings on both sides
+ for(let i=0;i<9;i++){let y=horizon+((i*47+offset*1.4)%Math.max(80,H*.46));let p=(y-horizon)/(H-horizon);let scale=.25+p*1.05;let xL=vanish-W*.13-p*W*.42,xR=vanish+W*.13+p*W*.42;drawBuilding(xL,y,38*scale,72*scale,['#d7c4a7','#d5d8cd','#c9b29a','#e0d6c5'][i%4],12*scale);drawBuilding(xR,y,43*scale,80*scale,['#d7c4a7','#c9c7bb','#d2b59d','#e0d6c5'][(i+2)%4],13*scale)}
+ // road and verges
+ poly([[vanish-W*.13,horizon],[vanish+W*.13,horizon],[W*.98,H],[W*.02,H]],'#3b4144');
+ poly([[vanish-W*.17,horizon],[vanish-W*.13,horizon],[W*.02,H],[0,H]],'#a9a18e');
+ poly([[vanish+W*.13,horizon],[vanish+W*.17,horizon],[W,H],[W*.98,H]],'#a9a18e');
+ // lane markers with movement
+ for(let i=0;i<9;i++){let y=horizon+((i*54+offset*4)%Math.max(100,H-horizon));let p=(y-horizon)/(H-horizon);let x=vanish+(W*.5*(p)) ;let wid=1+p*6;ctx.fillStyle='#f5edcf';ctx.fillRect(x-wid/2,y,wid,9+p*28)}
+ // trees along sidewalks
+ for(let i=0;i<7;i++){let y=horizon+((i*73+offset*2.2)%Math.max(90,H-horizon));let p=(y-horizon)/(H-horizon);let s=.18+p*.85;for(let side of [-1,1]){let x=vanish+side*(W*.15+p*W*.34);ctx.fillStyle='#654b36';ctx.fillRect(x-3*s,y-24*s,6*s,25*s);ctx.fillStyle='#477b43';ctx.beginPath();ctx.arc(x,y-29*s,17*s,0,Math.PI*2);ctx.fill()}}
+ // stop sign on right side
+ ctx.fillStyle='#f4e8d1';ctx.fillRect(W*.78,horizon+25,2,45);ctx.fillStyle='#1c4055';ctx.fillRect(W*.78-28,horizon+22,58,22);ctx.fillStyle='white';ctx.font='bold 8px Arial';ctx.fillText('ԿԱՆԳԱՌ',W*.78-25,horizon+36);
+ drawBus();
+ if(started){ctx.fillStyle='#fff';ctx.font='12px Arial';ctx.fillText('Արտաշատի փողոցներ',12,H-105)}
+}
+let last=performance.now();
+function loop(now){let dt=Math.min((now-last)/1000,.05);last=now;
+ if(started){if(keys.gas)speed=Math.min(70,speed+dt*22);else speed=Math.max(0,speed-dt*2.2);if(keys.brake)speed=Math.max(0,speed-dt*55);let t=(keys.left?1:0)-(keys.right?1:0);steer=Math.max(-1,Math.min(1,steer+t*dt*2.3));if(!t)steer*=.985;offset+=speed*dt*.75;dist+=speed*dt/3.6;document.getElementById('speed').textContent=Math.round(speed)+' կմ/ժ';}
+ render();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script>
+</body></html>
